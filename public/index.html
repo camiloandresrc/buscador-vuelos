@@ -141,6 +141,7 @@ async function run(){
   status(parts.join(" · "),!!(DATA.cacheErr||g?.error))}
  $("go").disabled=false;sel=null;render()}
 
+function skyMonth(m){const{o,d}=DATA;return`https://www.skyscanner.com.co/transport/flights/${o.toLowerCase()}/${d.toLowerCase()}/?adultsv2=1&cabinclass=economy&rtn=0&oym=${m.slice(2,4)}${m.slice(5,7)}&preferdirects=${$("dir").checked}`}
 function dayLinks(k){const{o,d}=DATA,y=k.slice(2).replace(/-/g,"");
  return`<div class="links" style="margin-top:12px"><a href="https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${o} to ${d} on ${k} one way`)}&curr=${CUR}&hl=es" target="_blank" rel="noopener">Google Flights ↗</a><a href="https://www.kayak.com.co/flights/${o}-${d}/${k}?sort=price_a" target="_blank" rel="noopener">Kayak ↗</a><a href="https://www.skyscanner.com.co/transport/flights/${o.toLowerCase()}/${d.toLowerCase()}/${y}/?adultsv2=1&cabinclass=economy" target="_blank" rel="noopener">Skyscanner ↗</a><a href="https://www.kiwi.com/es/search/results/${o}/${d}/${k}/no-return" target="_blank" rel="noopener">Kiwi ↗</a></div>`}
 
@@ -201,7 +202,10 @@ function render(){
    ${best.link?`<a class="btn" href="${safeUrl(best.link)}" target="_blank" rel="noopener">Ver y comprar ↗</a>`:""}
    <p class="note" style="margin-bottom:0">Mes más barato: <b>${cheapMonth.join(", ")}</b>. Días con precio: ${days.length}${DATA.live?"":" (en la prueba solo hay datos de Wingo)"}.${VIEW==="best"?" "+["Aviasales","Google Flights","Tiempo real"].map(sn=>{const p=fl.filter(f=>f.src===sn).map(f=>f.price);return p.length?`${sn}: desde ${money(Math.min(...p))}`:null}).filter(Boolean).join(" · "):""}</p></div>
   <div class="box"><div class="h2">Precio mínimo por mes</div>
-   ${ms.map(x=>`<div class="mrow${x.min===mmin?" min":""}"><span style="text-transform:capitalize">${MES[parse(x.m).getMonth()].slice(0,3)} ${parse(x.m).getFullYear()}</span><div class="tr">${x.min?`<div class="fl" style="width:${Math.max(8,x.min/mmax*100)}%"></div>`:""}</div><b>${x.min?money(x.min):"<span class=note>sin datos</span>"}</b></div>`).join("")}</div>
+   ${ms.map(x=>`<div class="mrow${x.min===mmin?" min":""}"><span style="text-transform:capitalize">${MES[parse(x.m).getMonth()].slice(0,3)} ${parse(x.m).getFullYear()}</span><div class="tr">${x.min?`<div class="fl" style="width:${Math.max(8,x.min/mmax*100)}%"></div>`:""}</div><b>${x.min?money(x.min):"<span class=note>sin datos</span>"}</b></div>`).join("")}
+   <div class="h2" style="font-size:16px;margin:14px 0 6px">Mes completo en Skyscanner</div>
+   <div class="links">${ms.map(x=>`<a href="${skyMonth(x.m)}" target="_blank" rel="noopener" style="text-transform:capitalize">${MES[parse(x.m).getMonth()].slice(0,3)} ${parse(x.m).getFullYear()} ↗</a>`).join("")}</div>
+   <p class="note" style="margin-bottom:0">Abre el calendario de Skyscanner con el precio de cada día del mes. Skyscanner no permite que otras apps lean sus precios, así que se consultan en su web.</p></div>
  </div>
  <div class="box"><div class="h2">Calendario de precios, próximos 4 meses</div>
   <div class="leg"><span><i style="background:var(--h0)"></i>más barato</span><span><i style="background:var(--h2)"></i>medio</span><span><i style="background:var(--h4);border:1px solid var(--line)"></i>más caro</span><span><i style="outline:3px solid var(--hot);outline-offset:-3px"></i>mínimo</span><span><i style="background:light-dark(#f1f3f8,#151a22);border:1px solid var(--line)"></i>sin tarifa registrada</span></div>
