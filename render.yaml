@@ -11,3 +11,7 @@ services:
         sync: false
       - key: TRAVELPAYOUTS_MARKER
         sync: false
+      - key: IGNAV_API_KEY
+        sync: false
+      - key: IGNAV_MARKET
+        value: CO

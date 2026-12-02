@@ -9,7 +9,19 @@ Busca el precio más bajo de un trayecto en cada día de los próximos 6 meses, 
 - un calendario de 6 meses coloreado por precio (toca un día para ver todas sus tarifas)
 - las aerolíneas con su precio más bajo y las 10 fechas más baratas
 
-## Fuente de precios
+## Fuentes de precios
+
+La app tiene dos pestañas:
+
+| Pestaña | Fuente | Qué muestra | Costo |
+|---|---|---|---|
+| Caché Aviasales | Aviasales Data API (Travelpayouts) | Precios reales que encontraron viajeros en los últimos 2 a 7 días | Gratis |
+| Tiempo real | Ignav (`IGNAV_API_KEY`) | La tarifa más baja a la venta en este momento, de aerolíneas y agencias | 1.000 consultas gratis, luego ~2 USD por 1.000 |
+
+- El botón **Escanear 6 meses en tiempo real** consulta cada día (unas 183 consultas) y guarda el resultado 6 horas.
+- Al tocar un día se consultan en vivo todas las opciones de esa fecha (1 consulta). El botón **Comprar** pide el enlace de compra a la aerolínea o agencia (1 consulta más).
+
+### Detalle de la caché de Aviasales
 
 **Aviasales Data API (Travelpayouts)**: es gratis y te dan el token al registrarte. Devuelve precios reales que encontraron viajeros en los últimos 2 a 7 días.
 Un día sin precio significa que nadie lo buscó hace poco, no que no haya vuelos.
@@ -21,6 +33,7 @@ Un día sin precio significa que nadie lo buscó hace poco, no que no haya vuelo
 1. Instala Node.js 18 o superior (nodejs.org).
 2. Crea una cuenta en https://www.travelpayouts.com, únete al programa **Aviasales** y copia tu **API token**.
 3. En esta carpeta copia `.env.example` como `.env` y pega el token.
+   Para el tiempo real, crea una cuenta en https://ignav.com y pega también tu clave en `IGNAV_API_KEY`.
 4. Ejecuta:
 
 ```
@@ -31,7 +44,11 @@ node server.js
 
 ## API propia
 
-`GET /api/search?origin=BOG&destination=CTG&currency=cop&months=6&direct=false`
+- `GET /api/search?origin=BOG&destination=CTG&currency=cop&months=6&direct=false`: caché de 6 meses
+- `GET /api/live?origin=BOG&destination=CLO&date=2027-01-15`: tarifas en vivo de un día
+- `GET /api/live-scan?origin=BOG&destination=CLO&days=183`: mínimo en vivo de cada día
+- `GET /api/book?id=<ignav_id>`: enlaces de compra
+- `GET /api/config`: fuentes activas
 
 Usa códigos IATA de aeropuerto o de ciudad (BOG, CTG, NYC, LON…). Las respuestas se guardan en caché 30 minutos.
 
@@ -46,7 +63,10 @@ El repositorio incluye `render.yaml`, que configura el servicio por ti.
 
 1. Sube esta carpeta a un repositorio de GitHub.
 2. En Render, ve a **New → Blueprint** y elige el repositorio.
-3. Cuando lo pida, pega tu `TRAVELPAYOUTS_TOKEN` y pulsa **Deploy**.
+3. Cuando lo pida, pega tu `TRAVELPAYOUTS_TOKEN` y, si quieres tiempo real, tu `IGNAV_API_KEY`. Luego pulsa **Deploy**.
+   Si ya lo tienes desplegado, agrega `IGNAV_API_KEY` en **Environment** y guarda: Render vuelve a desplegar solo.
 4. Tu app quedará en `https://buscador-vuelos-xxxx.onrender.com`.
 
 En el plan gratis el servicio se duerme tras 15 minutos sin visitas y tarda cerca de un minuto en despertar.
+
+Cualquier persona con la dirección de tu app puede usar tus consultas de Ignav. No la compartas en público.

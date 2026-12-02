@@ -77,7 +77,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <body>
 <header class="band"><div class="wrap">
 <h1>El vuelo más barato de los próximos 6 meses</h1>
-<p>Elige un trayecto y revisamos los precios reales de todas las aerolíneas día por día, desde hoy hasta dentro de seis meses.</p>
+<p>Elige un trayecto y revisamos los precios de todas las aerolíneas día por día durante seis meses: en caché (Aviasales) y en tiempo real.</p>
 <form id="f" autocomplete="off">
  <div><label for="o">Origen</label><input id="o" list="ap" value="BOG — Bogotá" required></div>
  <button type="button" class="swap" id="sw" aria-label="Intercambiar origen y destino">⇄</button>
@@ -109,7 +109,7 @@ const pad=n=>String(n).padStart(2,"0");
 const todayISO=()=>{const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const parse=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d||1)};
 const fdate=s=>{const d=parse(s);return`${DI[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()].slice(0,3)} ${d.getFullYear()}`};
-let CUR="COP",sel=null,DATA=null;
+let CUR="COP",sel=null,DATA=null,CFG={cache:false,live:false},VIEW="cache",LIVEDAY={},scanning=false;
 const money=v=>new Intl.NumberFormat("es-CO",{style:"currency",currency:CUR,maximumFractionDigits:0}).format(v);
 const short=v=>CUR==="COP"||CUR==="MXN"&&v>=10000?(v>=1e6?(v/1e6).toFixed(2).replace(/\.?0+$/,"")+"M":Math.round(v/1000)+"k"):Math.round(v);
 const code=v=>{const m=(v||"").trim().toUpperCase().match(/^[A-Z]{3}\b/);if(m)return m[0];const n=(v||"").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");const f=n&&AP.find(a=>a[1].toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").startsWith(n));return f?f[0]:null};
@@ -121,7 +121,7 @@ function status(t,warn){const s=$("st");s.innerHTML=t;s.className="status"+(warn
 async function run(){
  const o=code($("o").value),d=code($("d").value),cur=$("cur").value,dir=$("dir").checked;
  if(!o||!d||o===d){status("Escribe origen y destino distintos (ciudad o código IATA, por ejemplo BOG y CTG).",1);return}
- $("go").disabled=true;status(`Consultando precios reales ${esc(o)} → ${esc(d)} para los próximos 6 meses…`);
+ VIEW="cache";LIVEDAY={};$("go").disabled=true;status(`Consultando precios reales ${esc(o)} → ${esc(d)} para los próximos 6 meses…`);
  try{
   const r=await fetch(`/api/search?origin=${o}&destination=${d}&currency=${cur}&months=6&direct=${dir}`);
   const j=await r.json();if(!r.ok)throw new Error(j.error||"Error de la API");
@@ -130,6 +130,7 @@ async function run(){
  }catch(e){
   if(o===SNAP.o&&d===SNAP.d){CUR="COP";DATA={...SNAP,o,d,live:false,flights:SNAP.flights.filter(f=>!dir||f.transfers===0)};
    status(`Mostrando la <b>prueba con precios reales</b> de Bogotá → Cartagena (${esc(SNAP.source)}, ${new Date(SNAP.fetched_at).toLocaleDateString("es-CO")}). Para ver todas las aerolíneas en vivo, ejecuta el servidor de la app con tu token de Travelpayouts.`,1)}
+  else if(CFG.live){DATA={o,d,live:true,flights:[],months:[]};VIEW="live";status(`La caché de Aviasales no respondió (${esc(e.message)}). Usa el escaneo en tiempo real.`,1)}
   else{DATA={o,d,live:false,flights:[],months:[],noapi:true};status(`No hay conexión con la API de vuelos (${esc(e.message)}). Abre la app desde su servidor con tu token de Travelpayouts para consultar ${esc(o)} → ${esc(d)}.`,1)}
  }
  $("go").disabled=false;sel=null;render()}
@@ -141,8 +142,14 @@ function render(){
  const g=`https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${o} to ${d} one way`)}&curr=${CUR}`;
  const links=`<div class="box"><div class="h2">Verificar en otros buscadores</div><div class="links"><a href="${g}" target="_blank" rel="noopener">Google Flights ↗</a><a href="https://www.skyscanner.com.co/transport/flights/${o.toLowerCase()}/${d.toLowerCase()}/?oym=${new Date().toISOString().slice(2,7).replace("-","")}" target="_blank" rel="noopener">Skyscanner, mes completo ↗</a><a href="https://www.kayak.com.co/flights/${o}-${d}/${T}-flexible-calendar-6months?sort=price_a" target="_blank" rel="noopener">Kayak ↗</a></div></div>`;
  if(DATA.noapi){out.innerHTML=`<div class="box empty">Sin datos para este trayecto todavía.</div>${links}${setup()}`;return}
- const fl=DATA.flights.filter(f=>f.date>=T);
- if(!fl.length&&!DATA.monthOnly){out.innerHTML=`<div class="box empty">La API no tiene tarifas recientes para ${esc(o)} → ${esc(d)}. Prueba con códigos de ciudad o sin "Solo directos".</div>${links}`;return}
+ const LS=DATA.liveScan;
+ const srcFl=VIEW==="live"?(LS?LS.results.map(r=>({date:r.date,price:r.price,airline:r.carrier,airline_name:r.carrier,transfers:r.stops,time:r.dep,flight_number:r.flights,link:null,live:true})):[]):DATA.flights;
+ if(VIEW==="live"&&LS?.results.length)CUR=LS.results[0].currency||CUR;else if(VIEW==="cache"&&DATA.currency)CUR=DATA.currency;
+ const fl=srcFl.filter(f=>f.date>=T);
+ const srcBar=CFG.live&&DATA.live?`<div class="box"><div class="tabs" role="group" aria-label="Fuente de precios"><button class="tab" data-v="cache" aria-pressed="${VIEW==="cache"}">Caché Aviasales</button><button class="tab" data-v="live" aria-pressed="${VIEW==="live"}">Tiempo real</button></div>
+  ${VIEW==="live"?(LS?`<p class="note" style="margin:8px 0 0">Escaneo en vivo de ${LS.days} días · ${LS.results.length} con vuelos · ${new Date(LS.fetched_at).toLocaleString("es-CO")}${LS.cached?" (guardado, se renueva cada 6 h)":""}${LS.failed?` · ${LS.failed} días sin respuesta`:""}</p>`:`<p style="margin:8px 0">Consulta en vivo cada día de los próximos 6 meses, en todas las aerolíneas y agencias disponibles. Hace unas 183 consultas a la API y tarda 1 o 2 minutos.</p><button class="btn" id="scan" ${scanning?"disabled":""} style="border:0;cursor:pointer;font:700 16px Archivo">${scanning?"Escaneando… espera":"Escanear 6 meses en tiempo real"}</button>`):`<p class="note" style="margin:8px 0 0">Toca cualquier día del calendario para ver también sus tarifas en tiempo real.</p>`}</div>`:"";
+ if(VIEW==="live"&&!LS){out.innerHTML=srcBar+links;bindTop();return}
+ if(!fl.length&&!DATA.monthOnly){out.innerHTML=`${srcBar}<div class="box empty">${VIEW==="live"?"El escaneo en vivo no encontró vuelos para":"La caché no tiene tarifas recientes para"} ${esc(o)} → ${esc(d)}. ${VIEW==="live"?"Revisa los códigos de aeropuerto.":CFG.live?"Prueba la pestaña Tiempo real.":"Prueba con códigos de ciudad o sin \"Solo directos\"."}</div>${links}`;bindTop();return}
  const byDay={};for(const f of fl){(byDay[f.date]??=[]).push(f)}for(const k in byDay)byDay[k].sort((a,b)=>a.price-b.price);
  const days=Object.keys(byDay),mins=days.map(k=>byDay[k][0].price),gmin=Math.min(...mins);
  const best=fl.slice().sort((a,b)=>a.price-b.price||a.date.localeCompare(b.date))[0];
@@ -162,14 +169,14 @@ function render(){
    else if(!f)h+=`<div class="c nd" title="Sin tarifa registrada"><span>${i}</span></div>`;
    else h+=`<button class="c p l${lvl(f.price)}${f.price===gmin?" min":""}${sel===k?" sel":""}" data-k="${k}" aria-label="${fdate(k)}: ${money(f.price)}"><span>${i}</span><small>${short(f.price)}</small></button>`}
   return h+`</div></div>`};
- const selBox=sel&&byDay[sel]?`<div class="box" id="selbox"><div class="h2">${fdate(sel)}: ${byDay[sel].length} tarifa${byDay[sel].length>1?"s":""}</div><table class="stack"><thead><tr><th>Aerolínea</th><th>Vuelo</th><th>Salida</th><th>Escalas</th><th>Precio</th><th></th></tr></thead><tbody>${byDay[sel].map(f=>`<tr><td>${esc(f.airline_name)}</td><td>${esc(f.flight_number||"")}</td><td>${esc(f.time||"")}</td><td>${f.transfers?f.transfers+" escala"+(f.transfers>1?"s":""):"Directo"}</td><td class="n">${money(f.price)}</td><td>${f.link?`<a href="${safeUrl(f.link)}" target="_blank" rel="noopener">Comprar ↗</a>`:""}</td></tr>`).join("")}</tbody></table></div>`:"";
- out.innerHTML=`
+ const selBox=sel&&byDay[sel]?`<div class="box" id="selbox"><div class="h2">${fdate(sel)}: ${byDay[sel].length} tarifa${byDay[sel].length>1?"s":""} ${VIEW==="live"?"(mejor opción del escaneo)":"en caché"}</div><table class="stack"><thead><tr><th>Aerolínea</th><th>Vuelo</th><th>Salida</th><th>Escalas</th><th>Precio</th><th></th></tr></thead><tbody>${byDay[sel].map(f=>`<tr><td>${esc(f.airline_name)}</td><td>${esc(f.flight_number||"")}</td><td>${esc(f.time||"")}</td><td>${f.transfers?f.transfers+" escala"+(f.transfers>1?"s":""):"Directo"}</td><td class="n">${money(f.price)}</td><td>${f.link?`<a href="${safeUrl(f.link)}" target="_blank" rel="noopener">Comprar ↗</a>`:""}</td></tr>`).join("")}</tbody></table>${CFG.live&&DATA.live?liveBox(sel):""}</div>`:"";
+ out.innerHTML=`${srcBar}
  <div class="grid2">
   <div class="box"><div class="lbl">Precio más bajo · ${esc(cityOf(o))} → ${esc(cityOf(d))} · solo ida</div>
    <div class="big">${money(best.price)}</div>
    <div>${esc(best.airline_name)} · ${best.transfers?best.transfers+" escala":"directo"}<br><span class="note">${cheapDays.length>1?`${cheapDays.length} días con este precio, el primero el ${fdate(cheapDays[0])}`:fdate(best.date)}</span></div>
    ${best.link?`<a class="btn" href="${safeUrl(best.link)}" target="_blank" rel="noopener">Ver y comprar ↗</a>`:""}
-   <p class="note" style="margin-bottom:0">Mes más barato: <b>${cheapMonth.join(", ")}</b>. Días con tarifa: ${days.length}${DATA.live?"":" (en la prueba solo hay datos de Wingo)"}.</p></div>
+   <p class="note" style="margin-bottom:0">Mes más barato: <b>${cheapMonth.join(", ")}</b>. Días con tarifa: ${days.length}${DATA.live?(VIEW==="live"?" · tiempo real":" · caché Aviasales"):" (en la prueba solo hay datos de Wingo)"}.</p></div>
   <div class="box"><div class="h2">Precio mínimo por mes</div>
    ${ms.map(x=>`<div class="mrow${x.min===mmin?" min":""}"><span style="text-transform:capitalize">${MES[parse(x.m).getMonth()].slice(0,3)} ${parse(x.m).getFullYear()}</span><div class="tr">${x.min?`<div class="fl" style="width:${Math.max(8,x.min/mmax*100)}%"></div>`:""}</div><b>${x.min?money(x.min):"<span class=note>sin datos</span>"}</b></div>`).join("")}</div>
  </div>
@@ -183,9 +190,39 @@ function render(){
   <div class="box"><div class="h2">Las 10 fechas más baratas</div><table class="stack"><thead><tr><th>Fecha</th><th>Aerolínea</th><th>Precio</th></tr></thead><tbody>${top.map(k=>`<tr><td><button class="c p" style="all:unset;cursor:pointer;color:var(--sky);font-weight:600" data-k="${k}">${fdate(k)}</button></td><td>${esc(byDay[k][0].airline_name)}</td><td class="n">${money(byDay[k][0].price)}</td></tr>`).join("")}</tbody></table></div>
  </div>
  ${links}
- <p class="note">${DATA.live?"Precios reales en caché de Aviasales: tarifas encontradas por viajeros en los últimos 2 a 7 días, de todas las aerolíneas que vende Aviasales. Un día sin tarifa significa que nadie lo consultó recientemente, no que no haya vuelos. Confirma el precio final antes de comprar.":"Prueba: tarifas solo ida en clase económica publicadas por Wingo e incluidas tasas, según su web. No incluyen equipaje. Pueden cambiar según la demanda."}</p>
+ <p class="note">${VIEW==="live"?"Precios en tiempo real de Ignav: la tarifa más baja disponible en el momento del escaneo, de aerolíneas y agencias. Pueden cambiar en minutos; confirma antes de pagar.":DATA.live?"Precios reales en caché de Aviasales: tarifas encontradas por viajeros en los últimos 2 a 7 días, de todas las aerolíneas que vende Aviasales. Un día sin tarifa significa que nadie lo consultó recientemente, no que no haya vuelos. Confirma el precio final antes de comprar.":"Prueba: tarifas solo ida en clase económica publicadas por Wingo e incluidas tasas, según su web. No incluyen equipaje. Pueden cambiar según la demanda."}</p>
  ${DATA.live?"":setup()}`;
- out.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{sel=b.dataset.k;render();$("selbox")?.scrollIntoView({block:"nearest"})})}
+ out.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{sel=b.dataset.k;render();$("selbox")?.scrollIntoView({block:"nearest"});if(CFG.live&&DATA.live)loadLive(sel)});
+ bindTop()}
+
+function bindTop(){
+ $("out").querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{VIEW=b.dataset.v;sel=null;render()});
+ const sc=$("scan");if(sc)sc.onclick=scan;
+ $("out").querySelectorAll("[data-book]").forEach(b=>b.onclick=()=>book(b))}
+
+const q=()=>`origin=${DATA.o}&destination=${DATA.d}&direct=${$("dir").checked}`;
+async function scan(){
+ scanning=true;render();status(`Consultando en tiempo real ${esc(DATA.o)} → ${esc(DATA.d)} día por día (6 meses)… tarda 1 o 2 minutos.`);
+ try{const r=await fetch(`/api/live-scan?${q()}&days=183`),j=await r.json();if(!r.ok)throw new Error(j.error);DATA.liveScan=j;
+  status(`Tiempo real · ${esc(j.source)} · ${j.results.length} de ${j.days} días con vuelos · ${new Date(j.fetched_at).toLocaleString("es-CO")}`)}
+ catch(e){status(`No se pudo escanear en tiempo real: ${esc(e.message)}`,1)}
+ scanning=false;render()}
+
+function liveBox(k){const L=LIVEDAY[k];
+ if(!L)return`<div class="h2" style="margin-top:16px">Tiempo real</div><p class="note">Cargando tarifas en vivo…</p>`;
+ if(L.error)return`<div class="h2" style="margin-top:16px">Tiempo real</div><p class="note">${esc(L.error)}</p>`;
+ if(!L.itineraries.length)return`<div class="h2" style="margin-top:16px">Tiempo real</div><p class="note">No hay vuelos a la venta para esta fecha.</p>`;
+ const cur=L.itineraries[0].currency,m=v=>{try{return new Intl.NumberFormat("es-CO",{style:"currency",currency:cur,maximumFractionDigits:0}).format(v)}catch(_){return v+" "+cur}};
+ return`<div class="h2" style="margin-top:16px">Tiempo real · ${L.itineraries.length} opciones</div><table class="stack"><thead><tr><th>Aerolínea</th><th>Vuelo</th><th>Horario</th><th>Escalas</th><th>Precio</th><th></th></tr></thead><tbody>${L.itineraries.slice(0,15).map((f,i)=>`<tr><td>${esc(f.carrier)}</td><td>${esc(f.flights)}</td><td>${esc(f.dep)}–${esc(f.arr)}</td><td>${f.stops?`${f.stops} · ${esc(f.via)}`:"Directo"}</td><td class="n">${m(f.price)}</td><td>${f.id?`<button class="tab" style="height:36px" data-book="${esc(f.id)}">Comprar</button>`:""}</td></tr>`).join("")}</tbody></table><p class="note">Consultado ${new Date(L.observed_at).toLocaleString("es-CO")}.</p>`}
+
+async function loadLive(k){if(LIVEDAY[k]&&!LIVEDAY[k].error)return;
+ try{const r=await fetch(`/api/live?${q()}&date=${k}`),j=await r.json();if(!r.ok)throw new Error(j.error);LIVEDAY[k]=j}catch(e){LIVEDAY[k]={error:"No se pudo consultar en tiempo real: "+e.message}}
+ if(sel===k)render()}
+
+async function book(b){const id=b.dataset.book;b.textContent="Buscando…";b.disabled=true;
+ try{const r=await fetch(`/api/book?id=${encodeURIComponent(id)}`),j=await r.json();if(!r.ok)throw new Error(j.error);
+  const td=b.parentElement;td.innerHTML=j.links.length?j.links.slice(0,4).map(l=>`<a href="${safeUrl(l.url)}" target="_blank" rel="noopener">${esc(l.provider||"Comprar")} ↗</a>`).join("<br>"):"Sin enlace disponible"}
+ catch(e){b.textContent="Reintentar";b.disabled=false;status(esc(e.message),1)}}
 
 function setup(){return`<details class="box"><summary class="h2" style="cursor:pointer;margin:0">Cómo activar los precios en vivo de todas las aerolíneas</summary>
 <ol><li>Crea una cuenta gratis en travelpayouts.com y únete al programa Aviasales.</li><li>Copia tu token de la sección API.</li><li>En la carpeta de la app crea el archivo <code>.env</code> con <code>TRAVELPAYOUTS_TOKEN=tu_token</code>.</li><li>Ejecuta el servidor y abre la dirección que muestra:</li></ol>
@@ -194,7 +231,7 @@ function setup(){return`<details class="box"><summary class="h2" style="cursor:p
 
 $("f").addEventListener("submit",e=>{e.preventDefault();run()});
 $("sw").onclick=()=>{const a=$("o").value;$("o").value=$("d").value;$("d").value=a};
-run();
+fetch("/api/config").then(r=>r.ok?r.json():CFG).then(c=>{CFG=c}).catch(()=>{}).finally(run);
 }
 </script>
 </body>

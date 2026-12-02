@@ -2,6 +2,8 @@
 // Fuente de precios: Aviasales Data API (Travelpayouts). Precios reales encontrados
 // por usuarios de Aviasales en los últimos días, de todas las aerolíneas que vende Aviasales.
 "use strict";
+process.env.TZ = process.env.TZ || "America/Bogota"; // fechas en hora de Colombia
+const localISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -20,8 +22,97 @@ const TP = process.env.TP_BASE || "https://api.travelpayouts.com";
 const PORT = Number(process.env.PORT || 3000);
 const CACHE_MIN = Number(process.env.CACHE_MINUTES || 30);
 
+const IGNAV_KEY = process.env.IGNAV_API_KEY || "";
+const IGNAV = process.env.IGNAV_BASE || "https://ignav.com";
+const IGNAV_MARKET = process.env.IGNAV_MARKET || "CO";
+const SCAN_CONCURRENCY = Number(process.env.SCAN_CONCURRENCY || 6);
+
 const cache = new Map();
+const inflight = new Map();
 let airlineNames = null;
+
+// ---------- Tiempo real: Ignav (tarifas en vivo de aerolíneas y agencias) ----------
+async function ignav(pathname, body) {
+  const r = await fetch(`${IGNAV}${pathname}`, {
+    method: "POST",
+    headers: { "X-Api-Key": IGNAV_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const e = new Error(j.error?.message || `Ignav ${r.status}`);
+    e.status = r.status;
+    throw e;
+  }
+  return j;
+}
+
+function normItin(it) {
+  const o = it.outbound || {}, segs = o.segments || [], s0 = segs[0] || {}, sl = segs[segs.length - 1] || {};
+  return {
+    price: Math.round(Number(it.price?.amount)),
+    currency: it.price?.currency || "",
+    carrier: o.carrier || s0.operating_carrier_name || s0.marketing_carrier_code || "",
+    flights: segs.map(s => `${s.marketing_carrier_code || ""}${s.flight_number || ""}`).filter(Boolean).join(" + "),
+    dep: (s0.departure_time_local || "").slice(11, 16),
+    arr: (sl.arrival_time_local || "").slice(11, 16),
+    via: segs.slice(0, -1).map(s => s.arrival_airport).join(", "),
+    stops: Math.max(0, segs.length - 1),
+    duration: o.duration_minutes || null,
+    id: it.ignav_id,
+  };
+}
+
+async function liveDay({ origin, destination, date, direct }) {
+  const key = `live|${origin}|${destination}|${date}|${direct}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.t < 60 * 60e3) return hit.v;
+  let j;
+  try {
+    j = await ignav("/api/fares/one-way", {
+      origin, destination, departure_date: date, market: IGNAV_MARKET, ...(direct ? { max_stops: 0 } : {}),
+    });
+  } catch (e) {
+    if (e.status === 404 || e.status === 424) j = { itineraries: [] }; // sin tarifas para esa fecha
+    else throw e;
+  }
+  const v = {
+    date, observed_at: j.observed_at || new Date().toISOString(),
+    itineraries: (j.itineraries || []).map(normItin).filter(x => x.price > 0).sort((a, b) => a.price - b.price),
+  };
+  cache.set(key, { t: Date.now(), v });
+  return v;
+}
+
+async function liveScan({ origin, destination, days, direct }) {
+  const key = `scan|${origin}|${destination}|${days}|${direct}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.t < 6 * 60 * 60e3) return { ...hit.v, cached: true };
+  const dates = [];
+  const d = new Date();
+  for (let i = 0; i < days; i++) { dates.push(localISO(d)); d.setDate(d.getDate() + 1); }
+  const out = [], errors = [];
+  let next = 0;
+  async function worker() {
+    while (next < dates.length) {
+      const date = dates[next++];
+      try {
+        const r = await liveDay({ origin, destination, date, direct });
+        const b = r.itineraries[0];
+        if (b) out.push({ date, price: b.price, currency: b.currency, carrier: b.carrier, stops: b.stops, dep: b.dep, flights: b.flights, options: r.itineraries.length });
+      } catch (e) {
+        errors.push(e);
+        if (e.status === 401 || e.status === 402 || e.status === 403) { next = dates.length; }
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: SCAN_CONCURRENCY }, worker));
+  if (!out.length && errors.length) throw errors[0];
+  out.sort((a, b) => a.date.localeCompare(b.date));
+  const v = { source: "Ignav (tarifas en vivo)", fetched_at: new Date().toISOString(), days: dates.length, failed: errors.length, results: out };
+  cache.set(key, { t: Date.now(), v });
+  return v;
+}
 
 async function getJSON(url) {
   const r = await fetch(url, { headers: { "X-Access-Token": TOKEN, "Accept-Encoding": "gzip" } });
@@ -77,7 +168,7 @@ async function search(params) {
   const failed = months.filter(m => m.error);
   if (failed.length === months.length) throw failed[0].error;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localISO();
   const flights = months.flatMap(m => (m.error ? [] : m))
     .map(f => ({
       date: String(f.departure_at).slice(0, 10),
@@ -130,6 +221,42 @@ http.createServer(async (req, res) => {
     }
     return;
   }
+  if (url.pathname.startsWith("/api/")) {
+    const send = (code, obj) => { res.writeHead(code, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(obj)); };
+    if (url.pathname === "/api/config") return send(200, { cache: !!TOKEN, live: !!IGNAV_KEY, market: IGNAV_MARKET });
+    if (!IGNAV_KEY) return send(501, { error: "Falta IGNAV_API_KEY: los precios en tiempo real no están activados" });
+    const origin = (url.searchParams.get("origin") || "").toUpperCase();
+    const destination = (url.searchParams.get("destination") || "").toUpperCase();
+    const direct = url.searchParams.get("direct") === "true";
+    const errMsg = e => e.status === 401 || e.status === 403 ? "Clave de Ignav no válida" : e.status === 402 ? "Se agotó el saldo de Ignav" : e.status === 429 ? "Demasiadas consultas a Ignav, espera un momento" : "Error de la API en tiempo real: " + e.message;
+    try {
+      if (url.pathname === "/api/book") {
+        const id = url.searchParams.get("id") || "";
+        if (!/^[A-Za-z0-9_-]{3,100}$/.test(id)) return send(400, { error: "Identificador no válido" });
+        const j = await ignav("/api/fares/booking-links", { ignav_id: id });
+        const links = (j.booking_options || []).flatMap(o => o.links || (o.url ? [o] : []))
+          .filter(l => /^https:\/\//.test(l.url || "")).map(l => ({ provider: l.provider_name || "", url: l.url, price: l.price?.amount ?? l.price ?? null }));
+        return send(200, { links });
+      }
+      if (!/^[A-Z]{3}$/.test(origin) || !/^[A-Z]{3}$/.test(destination) || origin === destination)
+        return send(400, { error: "Origen y destino deben ser códigos IATA de aeropuerto distintos (ej. BOG, CLO)" });
+      if (url.pathname === "/api/live") {
+        const date = url.searchParams.get("date") || "";
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return send(400, { error: "Fecha no válida" });
+        return send(200, await liveDay({ origin, destination, date, direct }));
+      }
+      if (url.pathname === "/api/live-scan") {
+        const days = Math.min(186, Math.max(1, Number(url.searchParams.get("days") || 183)));
+        const k = `${origin}|${destination}|${days}|${direct}`;
+        if (!inflight.has(k)) inflight.set(k, liveScan({ origin, destination, days, direct }).finally(() => inflight.delete(k)));
+        return send(200, await inflight.get(k));
+      }
+      return send(404, { error: "Ruta no encontrada" });
+    } catch (e) {
+      console.error(e);
+      return send(e.status && e.status < 500 ? e.status : 502, { error: errMsg(e) });
+    }
+  }
   // Archivos estáticos
   const file = path.join(__dirname, "public", url.pathname === "/" ? "index.html" : path.normalize(url.pathname).replace(/^(\.\.[\/\\])+/, ""));
   if (!file.startsWith(path.join(__dirname, "public"))) { res.writeHead(403); return res.end(); }
@@ -138,4 +265,4 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
     res.end(buf);
   });
-}).listen(PORT, () => console.log(`Buscador de vuelos en http://localhost:${PORT}${TOKEN ? "" : "  (⚠ falta TRAVELPAYOUTS_TOKEN)"}`));
+}).listen(PORT, () => console.log(`Buscador de vuelos en http://localhost:${PORT}${TOKEN ? "" : "  (⚠ falta TRAVELPAYOUTS_TOKEN)"}${IGNAV_KEY ? "  · tiempo real activo" : ""}`));
