@@ -13,5 +13,7 @@ services:
         sync: false
       - key: IGNAV_API_KEY
         sync: false
+      - key: SERPAPI_KEY
+        sync: false
       - key: IGNAV_MARKET
         value: CO

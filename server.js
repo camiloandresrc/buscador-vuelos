@@ -34,6 +34,44 @@ const KNOWN = { AV: "Avianca", LA: "LATAM", P5: "Wingo", JA: "JetSMART", VE: "Cl
   AA: "American Airlines", UA: "United", DL: "Delta", NK: "Spirit", B6: "JetBlue", AM: "Aeroméxico", IB: "Iberia", UX: "Air Europa",
   AF: "Air France", KL: "KLM", LH: "Lufthansa", TP: "TAP Air Portugal", TK: "Turkish Airlines", H2: "SKY Airline", "2Z": "Ultra Air" };
 
+// ---------- Google Flights: precio más bajo por día (SerpApi, motor google_flights_calendar) ----------
+const SERPAPI_KEY = process.env.SERPAPI_KEY || "";
+const SERPAPI = process.env.SERPAPI_BASE || "https://serpapi.com";
+
+async function googleCalendar({ origin, destination, from, to, currency, direct }) {
+  const key = `g|${origin}|${destination}|${from}|${to}|${currency}|${direct}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.t < 6 * 60 * 60e3) return { ...hit.v, cached: true };
+  // Un tramo por mes calendario para no pedir rangos demasiado largos
+  const chunks = [];
+  let a = new Date(from + "T12:00:00");
+  const end = new Date(to + "T12:00:00");
+  while (a <= end) {
+    const b = new Date(a.getFullYear(), a.getMonth() + 1, 0, 12);
+    chunks.push([localISO(a), localISO(b < end ? b : end)]);
+    a = new Date(a.getFullYear(), a.getMonth() + 1, 1, 12);
+  }
+  const results = [], errors = [];
+  await Promise.all(chunks.map(async ([s, e]) => {
+    const q = new URLSearchParams({
+      engine: "google_flights_calendar", api_key: SERPAPI_KEY, departure_id: origin, arrival_id: destination,
+      type: "2", date_range_start: s, date_range_end: e, currency: currency.toUpperCase(), gl: "co", hl: "es",
+      ...(direct ? { stops: "1" } : {}),
+    });
+    try {
+      const r = await fetch(`${SERPAPI}/search.json?${q}`);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.error) { const err = new Error(j.error || `SerpApi ${r.status}`); err.status = r.status; throw err; }
+      for (const p of j.prices || []) if (p.outbound_date && p.price > 0) results.push({ date: p.outbound_date, price: Math.round(p.price) });
+    } catch (err) { errors.push(err); }
+  }));
+  if (!results.length && errors.length) throw errors[0];
+  results.sort((x, y) => x.date.localeCompare(y.date));
+  const v = { source: "Google Flights (SerpApi)", fetched_at: new Date().toISOString(), currency: currency.toUpperCase(), partial: errors.length > 0, results };
+  cache.set(key, { t: Date.now(), v });
+  return v;
+}
+
 // ---------- Tiempo real: Ignav (tarifas en vivo de aerolíneas y agencias) ----------
 async function ignav(pathname, body) {
   const r = await fetch(`${IGNAV}${pathname}`, {
@@ -226,7 +264,23 @@ http.createServer(async (req, res) => {
   }
   if (url.pathname.startsWith("/api/")) {
     const send = (code, obj) => { res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }); res.end(JSON.stringify(obj)); };
-    if (url.pathname === "/api/config") return send(200, { cache: !!TOKEN, live: !!IGNAV_KEY, market: IGNAV_MARKET });
+    if (url.pathname === "/api/config") return send(200, { cache: !!TOKEN, live: !!IGNAV_KEY, google: !!SERPAPI_KEY, market: IGNAV_MARKET });
+    if (url.pathname === "/api/google") {
+      if (!SERPAPI_KEY) return send(501, { error: "Falta SERPAPI_KEY: Google Flights no está activado" });
+      const o = (url.searchParams.get("origin") || "").toUpperCase(), d = (url.searchParams.get("destination") || "").toUpperCase();
+      const from = url.searchParams.get("from") || "", to = url.searchParams.get("to") || "";
+      const currency = (url.searchParams.get("currency") || "cop").toLowerCase();
+      if (!/^[A-Z]{3}$/.test(o) || !/^[A-Z]{3}$/.test(d) || o === d) return send(400, { error: "Origen y destino deben ser códigos IATA distintos" });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) return send(400, { error: "Rango de fechas no válido" });
+      if ((new Date(to) - new Date(from)) / 864e5 > 190) return send(400, { error: "Rango demasiado largo" });
+      if (!/^[a-z]{3}$/.test(currency)) return send(400, { error: "Moneda no válida" });
+      try {
+        return send(200, await googleCalendar({ origin: o, destination: d, from, to, currency, direct: url.searchParams.get("direct") === "true" }));
+      } catch (e) {
+        console.error(e);
+        return send(e.status === 401 ? 401 : 502, { error: e.status === 401 ? "Clave de SerpApi no válida" : "No se pudo consultar Google Flights: " + e.message });
+      }
+    }
     if (!IGNAV_KEY) return send(501, { error: "Falta IGNAV_API_KEY: los precios en tiempo real no están activados" });
     const origin = (url.searchParams.get("origin") || "").toUpperCase();
     const destination = (url.searchParams.get("destination") || "").toUpperCase();
@@ -268,4 +322,4 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache" });
     res.end(buf);
   });
-}).listen(PORT, () => console.log(`Buscador de vuelos en http://localhost:${PORT}${TOKEN ? "" : "  (⚠ falta TRAVELPAYOUTS_TOKEN)"}${IGNAV_KEY ? "  · tiempo real activo" : ""}`));
+}).listen(PORT, () => console.log(`Buscador de vuelos en http://localhost:${PORT}${TOKEN ? "" : "  (⚠ falta TRAVELPAYOUTS_TOKEN)"}${IGNAV_KEY ? "  · tiempo real activo" : ""}${SERPAPI_KEY ? "  · Google Flights activo" : ""}`));
