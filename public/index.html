@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vuelos baratos a 6 meses</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de viaje directa: el precio más bajo primero, luego cuándo y con quién.
+   IDEA: el tablero de tarifas de una aerolínea: seis meses de calendario teñidos por precio.
+   PICTURE: el mapa de calor de 6 meses, grande, con el día más barato marcado en coral.
+   COLOUR and TYPE: cobalto de cielo dominante, blanco, coral para el mínimo; Archivo.
+   LAYOUT: banda cobalto con buscador, resultado clave, barras por mes, calendario, tablas. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6fb,#0d1117);--card:light-dark(#fff,#161b24);--ink:light-dark(#0f1729,#e8ecf4);
+--mute:light-dark(#5b6579,#9aa4b8);--line:light-dark(#dfe4ee,#273042);
+--sky:light-dark(#1846d1,#2f5be0);--sky2:light-dark(#0f33a3,#16307f);--hot:#ff5a36;
+--h0:light-dark(#0f33a3,#5d86ff);--h1:light-dark(#3c66e0,#3f67d6);--h2:light-dark(#7f9ced,#2d4a9e);--h3:light-dark(#bccbf6,#24366a);--h4:light-dark(#e4eafb,#1c2540)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,44px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+header.band{background:linear-gradient(160deg,var(--sky),var(--sky2));color:#fff}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+header p{margin:0 0 20px;opacity:.88;max-width:62ch}
+form{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr) 120px auto auto;gap:10px;align-items:end;background:rgba(255,255,255,.1);padding:14px;border-radius:16px}
+label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+input,select{width:100%;height:46px;border-radius:10px;border:0;padding:0 12px;font:500 16px Archivo,sans-serif;background:#fff;color:#0f1729}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.swap{height:46px;width:44px;border-radius:50%;border:0;background:#fff;color:#1846d1;font-size:20px;cursor:pointer}
+.chk{display:flex;align-items:center;gap:8px;height:46px;font-weight:600;white-space:nowrap}.chk input{width:20px;height:20px}
+.go{height:46px;padding:0 24px;border:0;border-radius:10px;background:var(--hot);color:#fff;font:700 17px Archivo;cursor:pointer;white-space:nowrap}
+.go[disabled]{opacity:.6}
+.status{margin-top:12px;font-size:14px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,.14)}
+.status.warn{background:#fff;color:#7a2a12}
+main .wrap>*{margin-bottom:18px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:18px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.h2{font-size:20px;font-weight:700;margin:0 0 12px}
+.lbl{font-size:14px;color:var(--mute);font-weight:600}
+.big{font-size:clamp(38px,6vw,54px);font-weight:800;line-height:1;color:var(--hot);margin:8px 0;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--sky);color:#fff;text-decoration:none;font-weight:700;margin-top:12px}
+.mrow{display:grid;grid-template-columns:90px minmax(0,1fr) 110px;gap:10px;align-items:center;min-height:38px;font-size:15px}
+.mrow .tr{height:22px;background:var(--h4);border-radius:6px;overflow:hidden}
+.mrow .fl{height:100%;background:var(--h1);border-radius:6px}
+.mrow.min .fl{background:var(--hot)}
+.mrow b{text-align:right;white-space:nowrap}
+.cals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.cal h3{margin:0 0 6px;font-size:16px;text-transform:capitalize}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.wk .dn{font-size:12px;color:var(--mute);text-align:center}
+.c{aspect-ratio:1/1.05;border-radius:7px;border:0;padding:2px;font:inherit;color:var(--ink);background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;cursor:default}
+.c span{font-size:12px;font-weight:600}.c small{font-size:10px;font-weight:700}
+.c.nd{background:light-dark(#f1f3f8,#151a22);color:var(--mute)}
+.c.p{cursor:pointer}.c.l0{background:var(--h0);color:#fff}.c.l1{background:var(--h1);color:#fff}.c.l2{background:var(--h2);color:light-dark(#0f1729,#fff)}.c.l3{background:var(--h3)}.c.l4{background:var(--h4)}
+.c.min{outline:3px solid var(--hot);outline-offset:-1px}.c.sel{box-shadow:0 0 0 3px var(--ink)}
+.c.past{opacity:.35}
+.leg{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mute);margin-bottom:12px}
+.leg i{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-inline-end:4px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--mute)}
+td.n{text-align:right;white-space:nowrap;font-weight:700}
+td a{color:var(--sky);font-weight:600}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.links a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}
+.note{font-size:13px;color:var(--mute)}
+.empty{text-align:center;color:var(--mute);padding:30px}
+pre{background:light-dark(#f1f3f8,#0b0e13);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px}
+@media(max-width:900px){form{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr)}.cals{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){form{grid-template-columns:minmax(0,1fr) 44px}.f-to{grid-column:1}.swap{grid-row:1/3;grid-column:2;align-self:center}.f-cur,.chk{grid-column:span 1}.go{grid-column:1/-1}
+.cals{grid-template-columns:minmax(0,1fr)}.c small{font-size:11px}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:400}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>El vuelo más barato de los próximos 6 meses</h1>
+<p>Elige un trayecto y revisamos los precios reales de todas las aerolíneas día por día, desde hoy hasta dentro de seis meses.</p>
+<form id="f" autocomplete="off">
+ <div><label for="o">Origen</label><input id="o" list="ap" value="BOG — Bogotá" required></div>
+ <button type="button" class="swap" id="sw" aria-label="Intercambiar origen y destino">⇄</button>
+ <div class="f-to"><label for="d">Destino</label><input id="d" list="ap" value="CTG — Cartagena" required></div>
+ <div class="f-cur"><label for="cur">Moneda</label><select id="cur"><option value="cop">COP</option><option value="usd">USD</option><option value="eur">EUR</option><option value="mxn">MXN</option></select></div>
+ <label class="chk"><input type="checkbox" id="dir"> Solo directos</label>
+ <button class="go" id="go">Buscar 6 meses</button>
+ <datalist id="ap"></datalist>
+</form>
+<div class="status" id="st" role="status">Buscando…</div>
+</div></header>
+<main class="band"><div class="wrap" id="out"></div></main>
+
+<script>
+{
+const AP=[["BOG","Bogotá"],["MDE","Medellín"],["CLO","Cali"],["CTG","Cartagena"],["BAQ","Barranquilla"],["SMR","Santa Marta"],["ADZ","San Andrés"],["PEI","Pereira"],["BGA","Bucaramanga"],["CUC","Cúcuta"],["MTR","Montería"],["LET","Leticia"],["LIM","Lima"],["UIO","Quito"],["SCL","Santiago"],["BUE","Buenos Aires"],["SAO","São Paulo"],["PTY","Panamá"],["SJO","San José"],["MEX","Ciudad de México"],["CUN","Cancún"],["PUJ","Punta Cana"],["MIA","Miami"],["FLL","Fort Lauderdale"],["ORL","Orlando"],["NYC","Nueva York"],["MAD","Madrid"],["BCN","Barcelona"],["PAR","París"],["LON","Londres"]];
+// Prueba real Bogotá → Cartagena (tarifas solo ida publicadas por Wingo en wingo.com, consultadas el 1 dic 2026)
+const SNAP={source:"Tarifas publicadas en wingo.com (prueba sin API)",fetched_at:"2026-12-01T20:50:00-05:00",currency:"COP",o:"BOG",d:"CTG",
+ months:["2026-12","2027-01","2027-02","2027-03","2027-04","2027-05"],
+ flights:[488984,432317,375651,488984,432317,273600,230128,230128,306325,273600,341650,250900,230128,250900,273600,375651,375651,602317,545651,341650,488984,545651,602317,602317,602317,681651,1032984,919651,919651,919651,840317]
+  .map((p,i)=>({date:`2026-12-${String(i+1).padStart(2,"0")}`,price:p,airline:"P5",airline_name:"Wingo",transfers:0,link:"https://www.wingo.com/es/vuelos-de-bogota-a-cartagena"}))
+  .concat(["2027-03-03","2027-03-07","2027-03-13","2027-03-14","2027-03-22","2027-04-21","2027-05-05","2027-05-12"].map(d=>({date:d,price:136750,airline:"P5",airline_name:"Wingo",transfers:0,link:"https://www.wingo.com/es/vuelos-de-bogota-a-cartagena"}))),
+ monthOnly:[{month:"2027-01",price:136750,airline_name:"Wingo"},{month:"2027-02",price:136750,airline_name:"Wingo"}]};
+const MES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"],DI=["dom","lun","mar","mié","jue","vie","sáb"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl=u=>/^https:\/\//.test(u||"")?esc(u):"";
+const pad=n=>String(n).padStart(2,"0");
+const todayISO=()=>{const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const parse=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d||1)};
+const fdate=s=>{const d=parse(s);return`${DI[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()].slice(0,3)} ${d.getFullYear()}`};
+let CUR="COP",sel=null,DATA=null;
+const money=v=>new Intl.NumberFormat("es-CO",{style:"currency",currency:CUR,maximumFractionDigits:0}).format(v);
+const short=v=>CUR==="COP"||CUR==="MXN"&&v>=10000?(v>=1e6?(v/1e6).toFixed(2).replace(/\.?0+$/,"")+"M":Math.round(v/1000)+"k"):Math.round(v);
+const code=v=>{const m=(v||"").trim().toUpperCase().match(/^[A-Z]{3}\b/);if(m)return m[0];const n=(v||"").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");const f=n&&AP.find(a=>a[1].toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").startsWith(n));return f?f[0]:null};
+$("ap").innerHTML=AP.map(a=>`<option value="${a[0]} — ${esc(a[1])}">`).join("");
+const cityOf=c=>(AP.find(a=>a[0]===c)||[c,c])[1];
+
+function status(t,warn){const s=$("st");s.innerHTML=t;s.className="status"+(warn?" warn":"")}
+
+async function run(){
+ const o=code($("o").value),d=code($("d").value),cur=$("cur").value,dir=$("dir").checked;
+ if(!o||!d||o===d){status("Escribe origen y destino distintos (ciudad o código IATA, por ejemplo BOG y CTG).",1);return}
+ $("go").disabled=true;status(`Consultando precios reales ${esc(o)} → ${esc(d)} para los próximos 6 meses…`);
+ try{
+  const r=await fetch(`/api/search?origin=${o}&destination=${d}&currency=${cur}&months=6&direct=${dir}`);
+  const j=await r.json();if(!r.ok)throw new Error(j.error||"Error de la API");
+  CUR=j.currency;DATA={...j,o,d,live:true};
+  status(`Precios en vivo · ${esc(j.source)} · actualizado ${new Date(j.fetched_at).toLocaleString("es-CO")} · ${j.flights.length} tarifas encontradas${j.partial?" · algunos meses no respondieron":""}`);
+ }catch(e){
+  if(o===SNAP.o&&d===SNAP.d){CUR="COP";DATA={...SNAP,o,d,live:false,flights:SNAP.flights.filter(f=>!dir||f.transfers===0)};
+   status(`Mostrando la <b>prueba con precios reales</b> de Bogotá → Cartagena (${esc(SNAP.source)}, ${new Date(SNAP.fetched_at).toLocaleDateString("es-CO")}). Para ver todas las aerolíneas en vivo, ejecuta el servidor de la app con tu token de Travelpayouts.`,1)}
+  else{DATA={o,d,live:false,flights:[],months:[],noapi:true};status(`No hay conexión con la API de vuelos (${esc(e.message)}). Abre la app desde su servidor con tu token de Travelpayouts para consultar ${esc(o)} → ${esc(d)}.`,1)}
+ }
+ $("go").disabled=false;sel=null;render()}
+
+function months6(){if(DATA.months?.length)return DATA.months;const d=new Date();d.setDate(1);return Array.from({length:6},()=>{const s=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;d.setMonth(d.getMonth()+1);return s})}
+
+function render(){
+ const {o,d}=DATA,out=$("out"),T=todayISO();
+ const g=`https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${o} to ${d} one way`)}&curr=${CUR}`;
+ const links=`<div class="box"><div class="h2">Verificar en otros buscadores</div><div class="links"><a href="${g}" target="_blank" rel="noopener">Google Flights ↗</a><a href="https://www.skyscanner.com.co/transport/flights/${o.toLowerCase()}/${d.toLowerCase()}/?oym=${new Date().toISOString().slice(2,7).replace("-","")}" target="_blank" rel="noopener">Skyscanner, mes completo ↗</a><a href="https://www.kayak.com.co/flights/${o}-${d}/${T}-flexible-calendar-6months?sort=price_a" target="_blank" rel="noopener">Kayak ↗</a></div></div>`;
+ if(DATA.noapi){out.innerHTML=`<div class="box empty">Sin datos para este trayecto todavía.</div>${links}${setup()}`;return}
+ const fl=DATA.flights.filter(f=>f.date>=T);
+ if(!fl.length&&!DATA.monthOnly){out.innerHTML=`<div class="box empty">La API no tiene tarifas recientes para ${esc(o)} → ${esc(d)}. Prueba con códigos de ciudad o sin "Solo directos".</div>${links}`;return}
+ const byDay={};for(const f of fl){(byDay[f.date]??=[]).push(f)}for(const k in byDay)byDay[k].sort((a,b)=>a.price-b.price);
+ const days=Object.keys(byDay),mins=days.map(k=>byDay[k][0].price),gmin=Math.min(...mins);
+ const best=fl.slice().sort((a,b)=>a.price-b.price||a.date.localeCompare(b.date))[0];
+ const ms=months6().map(m=>{const fs=fl.filter(f=>f.date.startsWith(m)),mo=(DATA.monthOnly||[]).filter(x=>x.month===m);const p=[...fs.map(f=>f.price),...mo.map(x=>x.price)];return{m,min:p.length?Math.min(...p):null,n:new Set(fs.map(f=>f.date)).size}});
+ const mmax=Math.max(...ms.map(x=>x.min||0)),mmin=Math.min(...ms.filter(x=>x.min).map(x=>x.min));
+ const sorted=mins.slice().sort((a,b)=>a-b),q=p=>sorted[Math.min(sorted.length-1,Math.floor(p*sorted.length))];
+ const cuts=[q(.2),q(.4),q(.6),q(.8)],lvl=p=>p<=cuts[0]?0:p<=cuts[1]?1:p<=cuts[2]?2:p<=cuts[3]?3:4;
+ const cheapDays=days.filter(k=>byDay[k][0].price===gmin).sort();
+ const al={};for(const f of fl){const a=al[f.airline]??={name:f.airline_name,min:Infinity,days:new Set()};a.min=Math.min(a.min,f.price);a.days.add(f.date)}
+ const alr=Object.values(al).sort((a,b)=>a.min-b.min);
+ const top=days.sort((a,b)=>byDay[a][0].price-byDay[b][0].price||a.localeCompare(b)).slice(0,10);
+ const cheapMonth=ms.filter(x=>x.min===mmin).map(x=>MES[parse(x.m).getMonth()]);
+ const cal=m=>{const d0=parse(m),y=d0.getFullYear(),mo=d0.getMonth(),n=new Date(y,mo+1,0).getDate();let h=`<div class="cal"><h3>${MES[mo]} ${y}</h3><div class="wk">${["L","M","X","J","V","S","D"].map(x=>`<div class="dn">${x}</div>`).join("")}`;
+  h+=`<div></div>`.repeat((d0.getDay()+6)%7);
+  for(let i=1;i<=n;i++){const k=`${m}-${pad(i)}`,f=byDay[k]?.[0];
+   if(k<T)h+=`<div class="c nd past"><span>${i}</span></div>`;
+   else if(!f)h+=`<div class="c nd" title="Sin tarifa registrada"><span>${i}</span></div>`;
+   else h+=`<button class="c p l${lvl(f.price)}${f.price===gmin?" min":""}${sel===k?" sel":""}" data-k="${k}" aria-label="${fdate(k)}: ${money(f.price)}"><span>${i}</span><small>${short(f.price)}</small></button>`}
+  return h+`</div></div>`};
+ const selBox=sel&&byDay[sel]?`<div class="box" id="selbox"><div class="h2">${fdate(sel)}: ${byDay[sel].length} tarifa${byDay[sel].length>1?"s":""}</div><table class="stack"><thead><tr><th>Aerolínea</th><th>Vuelo</th><th>Salida</th><th>Escalas</th><th>Precio</th><th></th></tr></thead><tbody>${byDay[sel].map(f=>`<tr><td>${esc(f.airline_name)}</td><td>${esc(f.flight_number||"")}</td><td>${esc(f.time||"")}</td><td>${f.transfers?f.transfers+" escala"+(f.transfers>1?"s":""):"Directo"}</td><td class="n">${money(f.price)}</td><td>${f.link?`<a href="${safeUrl(f.link)}" target="_blank" rel="noopener">Comprar ↗</a>`:""}</td></tr>`).join("")}</tbody></table></div>`:"";
+ out.innerHTML=`
+ <div class="grid2">
+  <div class="box"><div class="lbl">Precio más bajo · ${esc(cityOf(o))} → ${esc(cityOf(d))} · solo ida</div>
+   <div class="big">${money(best.price)}</div>
+   <div>${esc(best.airline_name)} · ${best.transfers?best.transfers+" escala":"directo"}<br><span class="note">${cheapDays.length>1?`${cheapDays.length} días con este precio, el primero el ${fdate(cheapDays[0])}`:fdate(best.date)}</span></div>
+   ${best.link?`<a class="btn" href="${safeUrl(best.link)}" target="_blank" rel="noopener">Ver y comprar ↗</a>`:""}
+   <p class="note" style="margin-bottom:0">Mes más barato: <b>${cheapMonth.join(", ")}</b>. Días con tarifa: ${days.length}${DATA.live?"":" (en la prueba solo hay datos de Wingo)"}.</p></div>
+  <div class="box"><div class="h2">Precio mínimo por mes</div>
+   ${ms.map(x=>`<div class="mrow${x.min===mmin?" min":""}"><span style="text-transform:capitalize">${MES[parse(x.m).getMonth()].slice(0,3)} ${parse(x.m).getFullYear()}</span><div class="tr">${x.min?`<div class="fl" style="width:${Math.max(8,x.min/mmax*100)}%"></div>`:""}</div><b>${x.min?money(x.min):"<span class=note>sin datos</span>"}</b></div>`).join("")}</div>
+ </div>
+ <div class="box"><div class="h2">Calendario de precios, 6 meses</div>
+  <div class="leg"><span><i style="background:var(--h0)"></i>más barato</span><span><i style="background:var(--h2)"></i>medio</span><span><i style="background:var(--h4);border:1px solid var(--line)"></i>más caro</span><span><i style="outline:3px solid var(--hot);outline-offset:-3px"></i>mínimo</span><span><i style="background:light-dark(#f1f3f8,#151a22);border:1px solid var(--line)"></i>sin tarifa registrada</span></div>
+  <div class="cals">${ms.map(x=>cal(x.m)).join("")}</div>
+  <p class="note">Toca un día para ver todas sus tarifas.${(DATA.monthOnly||[]).length?" En enero y febrero Wingo solo publica el mínimo del mes (desde "+money(136750)+"), sin fecha exacta.":""}</p></div>
+ ${selBox}
+ <div class="grid2">
+  <div class="box"><div class="h2">Aerolíneas</div><table class="stack"><thead><tr><th>Aerolínea</th><th>Días con tarifa</th><th>Desde</th></tr></thead><tbody>${alr.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.days.size}</td><td class="n">${money(a.min)}</td></tr>`).join("")}</tbody></table></div>
+  <div class="box"><div class="h2">Las 10 fechas más baratas</div><table class="stack"><thead><tr><th>Fecha</th><th>Aerolínea</th><th>Precio</th></tr></thead><tbody>${top.map(k=>`<tr><td><button class="c p" style="all:unset;cursor:pointer;color:var(--sky);font-weight:600" data-k="${k}">${fdate(k)}</button></td><td>${esc(byDay[k][0].airline_name)}</td><td class="n">${money(byDay[k][0].price)}</td></tr>`).join("")}</tbody></table></div>
+ </div>
+ ${links}
+ <p class="note">${DATA.live?"Precios reales en caché de Aviasales: tarifas encontradas por viajeros en los últimos 2 a 7 días, de todas las aerolíneas que vende Aviasales. Un día sin tarifa significa que nadie lo consultó recientemente, no que no haya vuelos. Confirma el precio final antes de comprar.":"Prueba: tarifas solo ida en clase económica publicadas por Wingo e incluidas tasas, según su web. No incluyen equipaje. Pueden cambiar según la demanda."}</p>
+ ${DATA.live?"":setup()}`;
+ out.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{sel=b.dataset.k;render();$("selbox")?.scrollIntoView({block:"nearest"})})}
+
+function setup(){return`<details class="box"><summary class="h2" style="cursor:pointer;margin:0">Cómo activar los precios en vivo de todas las aerolíneas</summary>
+<ol><li>Crea una cuenta gratis en travelpayouts.com y únete al programa Aviasales.</li><li>Copia tu token de la sección API.</li><li>En la carpeta de la app crea el archivo <code>.env</code> con <code>TRAVELPAYOUTS_TOKEN=tu_token</code>.</li><li>Ejecuta el servidor y abre la dirección que muestra:</li></ol>
+<pre>node server.js
+# Buscador de vuelos en http://localhost:3000</pre></details>`}
+
+$("f").addEventListener("submit",e=>{e.preventDefault();run()});
+$("sw").onclick=()=>{const a=$("o").value;$("o").value=$("d").value;$("d").value=a};
+run();
+}
+</script>
+</body>
+</html>
