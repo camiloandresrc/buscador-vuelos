@@ -30,6 +30,9 @@ const SCAN_CONCURRENCY = Number(process.env.SCAN_CONCURRENCY || 6);
 const cache = new Map();
 const inflight = new Map();
 let airlineNames = null;
+const KNOWN = { AV: "Avianca", LA: "LATAM", P5: "Wingo", JA: "JetSMART", VE: "Clic", "9R": "SATENA", CM: "Copa Airlines", "4C": "LATAM Colombia",
+  AA: "American Airlines", UA: "United", DL: "Delta", NK: "Spirit", B6: "JetBlue", AM: "Aeroméxico", IB: "Iberia", UX: "Air Europa",
+  AF: "Air France", KL: "KLM", LH: "Lufthansa", TP: "TAP Air Portugal", TK: "Turkish Airlines", H2: "SKY Airline", "2Z": "Ultra Air" };
 
 // ---------- Tiempo real: Ignav (tarifas en vivo de aerolíneas y agencias) ----------
 async function ignav(pathname, body) {
@@ -175,7 +178,7 @@ async function search(params) {
       time: String(f.departure_at).slice(11, 16),
       price: f.price,
       airline: f.airline,
-      airline_name: names[f.airline] || f.airline,
+      airline_name: KNOWN[f.airline] || names[f.airline] || f.airline,
       flight_number: f.flight_number ? `${f.airline}${f.flight_number}` : "",
       transfers: f.transfers ?? 0,
       duration: f.duration_to || f.duration || null,
