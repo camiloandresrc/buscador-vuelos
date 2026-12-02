@@ -1,12 +1,12 @@
-# Buscador de vuelos baratos a 6 meses
+# Buscador de vuelos baratos a 4 meses
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/camiloandresrc/buscador-vuelos)
 
-Busca el precio más bajo de un trayecto en cada día de los próximos 6 meses, para todas las aerolíneas que vende Aviasales, y muestra:
+Busca el precio más bajo de un trayecto en cada día de los próximos 4 meses, para todas las aerolíneas que vende Aviasales, y muestra:
 
 - el precio más bajo y el enlace de compra
 - el mínimo de cada mes
-- un calendario de 6 meses coloreado por precio (toca un día para ver todas sus tarifas)
+- un calendario de 4 meses coloreado por precio (toca un día para ver todas sus tarifas)
 - las aerolíneas con su precio más bajo y las 10 fechas más baratas
 
 ## Fuentes de precios
@@ -18,7 +18,7 @@ La app tiene dos pestañas:
 | Caché Aviasales | Aviasales Data API (Travelpayouts) | Precios reales que encontraron viajeros en los últimos 2 a 7 días | Gratis |
 | Tiempo real | Ignav (`IGNAV_API_KEY`) | La tarifa más baja a la venta en este momento, de aerolíneas y agencias | 1.000 consultas gratis, luego ~2 USD por 1.000 |
 
-- El botón **Escanear 6 meses en tiempo real** consulta cada día (unas 183 consultas) y guarda el resultado 6 horas.
+- El botón **Escanear 4 meses en tiempo real** consulta cada día (unas 122 consultas) y guarda el resultado 6 horas.
 - Al tocar un día se consultan en vivo todas las opciones de esa fecha (1 consulta). El botón **Comprar** pide el enlace de compra a la aerolínea o agencia (1 consulta más).
 
 ### Detalle de la caché de Aviasales
@@ -44,9 +44,9 @@ node server.js
 
 ## API propia
 
-- `GET /api/search?origin=BOG&destination=CTG&currency=cop&months=6&direct=false`: caché de 6 meses
+- `GET /api/search?origin=BOG&destination=CTG&currency=cop&months=5&direct=false`: caché por meses calendario (la app muestra hasta hoy + 4 meses)
 - `GET /api/live?origin=BOG&destination=CLO&date=2027-01-15`: tarifas en vivo de un día
-- `GET /api/live-scan?origin=BOG&destination=CLO&days=183`: mínimo en vivo de cada día
+- `GET /api/live-scan?origin=BOG&destination=CLO&days=122`: mínimo en vivo de cada día
 - `GET /api/book?id=<ignav_id>`: enlaces de compra
 - `GET /api/config`: fuentes activas
 

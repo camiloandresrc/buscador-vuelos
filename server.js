@@ -1,4 +1,4 @@
-// Buscador de vuelos baratos a 6 meses — servidor sin dependencias (Node 18+)
+// Buscador de vuelos baratos a 4 meses — servidor sin dependencias (Node 18+)
 // Fuente de precios: Aviasales Data API (Travelpayouts). Precios reales encontrados
 // por usuarios de Aviasales en los últimos días, de todas las aerolíneas que vende Aviasales.
 "use strict";
@@ -211,7 +211,7 @@ http.createServer(async (req, res) => {
       return send(400, { error: "Origen y destino deben ser códigos IATA distintos (ej. BOG, CTG)" });
     const currency = (url.searchParams.get("currency") || "cop").toLowerCase();
     if (!/^[a-z]{3}$/.test(currency)) return send(400, { error: "Moneda no válida" });
-    const months = Math.min(12, Math.max(1, Number(url.searchParams.get("months") || 6)));
+    const months = Math.min(12, Math.max(1, Number(url.searchParams.get("months") || 5)));
     const direct = url.searchParams.get("direct") === "true";
     try {
       send(200, await search({ origin, destination, currency, months, direct }));
@@ -246,7 +246,7 @@ http.createServer(async (req, res) => {
         return send(200, await liveDay({ origin, destination, date, direct }));
       }
       if (url.pathname === "/api/live-scan") {
-        const days = Math.min(186, Math.max(1, Number(url.searchParams.get("days") || 183)));
+        const days = Math.min(186, Math.max(1, Number(url.searchParams.get("days") || 122)));
         const k = `${origin}|${destination}|${days}|${direct}`;
         if (!inflight.has(k)) inflight.set(k, liveScan({ origin, destination, days, direct }).finally(() => inflight.delete(k)));
         return send(200, await inflight.get(k));

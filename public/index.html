@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vuelos baratos a 6 meses</title>
+<title>Vuelos baratos a 4 meses</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: herramienta de viaje directa: el precio más bajo primero, luego cuándo y con quién.
-   IDEA: el tablero de tarifas de una aerolínea: seis meses de calendario teñidos por precio.
-   PICTURE: el mapa de calor de 6 meses, grande, con el día más barato marcado en coral.
+   IDEA: el tablero de tarifas de una aerolínea: cuatro meses de calendario teñidos por precio.
+   PICTURE: el mapa de calor de 4 meses, grande, con el día más barato marcado en coral.
    COLOUR and TYPE: cobalto de cielo dominante, blanco, coral para el mínimo; Archivo.
    LAYOUT: banda cobalto con buscador, resultado clave, barras por mes, calendario, tablas. */
 :root{color-scheme:light dark;
@@ -76,15 +76,15 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 </head>
 <body>
 <header class="band"><div class="wrap">
-<h1>El vuelo más barato de los próximos 6 meses</h1>
-<p>Elige un trayecto y revisamos los precios de todas las aerolíneas día por día durante seis meses: en caché (Aviasales) y en tiempo real.</p>
+<h1>El vuelo más barato de los próximos 4 meses</h1>
+<p>Elige un trayecto y revisamos los precios de todas las aerolíneas día por día durante los próximos cuatro meses: en caché (Aviasales) y en tiempo real.</p>
 <form id="f" autocomplete="off">
  <div><label for="o">Origen</label><input id="o" list="ap" value="BOG — Bogotá" required></div>
  <button type="button" class="swap" id="sw" aria-label="Intercambiar origen y destino">⇄</button>
  <div class="f-to"><label for="d">Destino</label><input id="d" list="ap" value="CTG — Cartagena" required></div>
  <div class="f-cur"><label for="cur">Moneda</label><select id="cur"><option value="cop">COP</option><option value="usd">USD</option><option value="eur">EUR</option><option value="mxn">MXN</option></select></div>
  <label class="chk"><input type="checkbox" id="dir"> Solo directos</label>
- <button class="go" id="go">Buscar 6 meses</button>
+ <button class="go" id="go">Buscar 4 meses</button>
  <datalist id="ap"></datalist>
 </form>
 <div class="status" id="st" role="status">Buscando…</div>
@@ -96,7 +96,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 const AP=[["BOG","Bogotá"],["MDE","Medellín"],["CLO","Cali"],["CTG","Cartagena"],["BAQ","Barranquilla"],["SMR","Santa Marta"],["ADZ","San Andrés"],["PEI","Pereira"],["BGA","Bucaramanga"],["CUC","Cúcuta"],["MTR","Montería"],["LET","Leticia"],["LIM","Lima"],["UIO","Quito"],["SCL","Santiago"],["BUE","Buenos Aires"],["SAO","São Paulo"],["PTY","Panamá"],["SJO","San José"],["MEX","Ciudad de México"],["CUN","Cancún"],["PUJ","Punta Cana"],["MIA","Miami"],["FLL","Fort Lauderdale"],["ORL","Orlando"],["NYC","Nueva York"],["MAD","Madrid"],["BCN","Barcelona"],["PAR","París"],["LON","Londres"]];
 // Prueba real Bogotá → Cartagena (tarifas solo ida publicadas por Wingo en wingo.com, consultadas el 1 dic 2026)
 const SNAP={source:"Tarifas publicadas en wingo.com (prueba sin API)",fetched_at:"2026-12-01T20:50:00-05:00",currency:"COP",o:"BOG",d:"CTG",
- months:["2026-12","2027-01","2027-02","2027-03","2027-04","2027-05"],
+ 
  flights:[488984,432317,375651,488984,432317,273600,230128,230128,306325,273600,341650,250900,230128,250900,273600,375651,375651,602317,545651,341650,488984,545651,602317,602317,602317,681651,1032984,919651,919651,919651,840317]
   .map((p,i)=>({date:`2026-12-${String(i+1).padStart(2,"0")}`,price:p,airline:"P5",airline_name:"Wingo",transfers:0,link:"https://www.wingo.com/es/vuelos-de-bogota-a-cartagena"}))
   .concat(["2027-03-03","2027-03-07","2027-03-13","2027-03-14","2027-03-22","2027-04-21","2027-05-05","2027-05-12"].map(d=>({date:d,price:136750,airline:"P5",airline_name:"Wingo",transfers:0,link:"https://www.wingo.com/es/vuelos-de-bogota-a-cartagena"}))),
@@ -121,9 +121,9 @@ function status(t,warn){const s=$("st");s.innerHTML=t;s.className="status"+(warn
 async function run(){
  const o=code($("o").value),d=code($("d").value),cur=$("cur").value,dir=$("dir").checked;
  if(!o||!d||o===d){status("Escribe origen y destino distintos (ciudad o código IATA, por ejemplo BOG y CTG).",1);return}
- VIEW="cache";LIVEDAY={};$("go").disabled=true;status(`Consultando precios reales ${esc(o)} → ${esc(d)} para los próximos 6 meses…`);
+ VIEW="cache";LIVEDAY={};$("go").disabled=true;status(`Consultando precios reales ${esc(o)} → ${esc(d)} para los próximos 4 meses…`);
  try{
-  const r=await fetch(`/api/search?origin=${o}&destination=${d}&currency=${cur}&months=6&direct=${dir}`);
+  const r=await fetch(`/api/search?origin=${o}&destination=${d}&currency=${cur}&months=${monthsN().length}&direct=${dir}`);
   const j=await r.json();if(!r.ok)throw new Error(j.error||"Error de la API");
   CUR=j.currency;DATA={...j,o,d,live:true};
   status(`Precios en caché · ${esc(j.source)} · ${j.flights.length} tarifas de los últimos días${j.partial?" · algunos meses no respondieron":""}${CFG.live?" · <b>Para precios actualizados abre la pestaña Tiempo real</b>":" · Tiempo real desactivado: falta IGNAV_API_KEY en el servidor"}`);
@@ -135,7 +135,10 @@ async function run(){
  }
  $("go").disabled=false;sel=null;render()}
 
-function months6(){if(DATA.months?.length)return DATA.months;const d=new Date();d.setDate(1);return Array.from({length:6},()=>{const s=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;d.setMonth(d.getMonth()+1);return s})}
+const MONTHS_AHEAD=4;
+function endISO(){const d=new Date();d.setMonth(d.getMonth()+MONTHS_AHEAD);return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
+function monthsN(){const out=[],d=new Date(),e=endISO().slice(0,7);d.setDate(1);for(;;){const s=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;out.push(s);if(s>=e)break;d.setMonth(d.getMonth()+1)}return out}
+function scanDays(){return Math.round((parse(endISO())-parse(todayISO()))/864e5)+1}
 
 function render(){
  const {o,d}=DATA,out=$("out"),T=todayISO();
@@ -145,15 +148,15 @@ function render(){
  const LS=DATA.liveScan;
  const srcFl=VIEW==="live"?(LS?LS.results.map(r=>({date:r.date,price:r.price,airline:r.carrier,airline_name:r.carrier,transfers:r.stops,time:r.dep,flight_number:r.flights,link:null,live:true})):[]):DATA.flights;
  if(VIEW==="live"&&LS?.results.length)CUR=LS.results[0].currency||CUR;else if(VIEW==="cache"&&DATA.currency)CUR=DATA.currency;
- const fl=srcFl.filter(f=>f.date>=T);
+ const END=endISO(),fl=srcFl.filter(f=>f.date>=T&&f.date<=END);
  const srcBar=CFG.live&&DATA.live?`<div class="box"><div class="tabs" role="group" aria-label="Fuente de precios"><button class="tab" data-v="cache" aria-pressed="${VIEW==="cache"}">Caché Aviasales</button><button class="tab" data-v="live" aria-pressed="${VIEW==="live"}">Tiempo real</button></div>
-  ${VIEW==="live"?(LS?`<p class="note" style="margin:8px 0 0">Escaneo en vivo de ${LS.days} días · ${LS.results.length} con vuelos · ${new Date(LS.fetched_at).toLocaleString("es-CO")}${LS.cached?" (guardado, se renueva cada 6 h)":""}${LS.failed?` · ${LS.failed} días sin respuesta`:""}</p>`:`<p style="margin:8px 0">Consulta en vivo cada día de los próximos 6 meses, en todas las aerolíneas y agencias disponibles. Hace unas 183 consultas a la API y tarda 1 o 2 minutos.</p><button class="btn" id="scan" ${scanning?"disabled":""} style="border:0;cursor:pointer;font:700 16px Archivo">${scanning?"Escaneando… espera":"Escanear 6 meses en tiempo real"}</button>`):`<p class="note" style="margin:8px 0 0">Toca cualquier día del calendario para ver también sus tarifas en tiempo real.</p>`}</div>`:"";
+  ${VIEW==="live"?(LS?`<p class="note" style="margin:8px 0 0">Escaneo en vivo de ${LS.days} días · ${LS.results.length} con vuelos · ${new Date(LS.fetched_at).toLocaleString("es-CO")}${LS.cached?" (guardado, se renueva cada 6 h)":""}${LS.failed?` · ${LS.failed} días sin respuesta`:""}</p>`:`<p style="margin:8px 0">Consulta en vivo cada día de los próximos 4 meses, en todas las aerolíneas y agencias disponibles. Hace unas ${scanDays()} consultas a la API y tarda 1 o 2 minutos.</p><button class="btn" id="scan" ${scanning?"disabled":""} style="border:0;cursor:pointer;font:700 16px Archivo">${scanning?"Escaneando… espera":"Escanear 4 meses en tiempo real"}</button>`):`<p class="note" style="margin:8px 0 0">Toca cualquier día del calendario para ver también sus tarifas en tiempo real.</p>`}</div>`:"";
  if(VIEW==="live"&&!LS){out.innerHTML=srcBar+links;bindTop();return}
  if(!fl.length&&!DATA.monthOnly){out.innerHTML=`${srcBar}<div class="box empty">${VIEW==="live"?"El escaneo en vivo no encontró vuelos para":"La caché no tiene tarifas recientes para"} ${esc(o)} → ${esc(d)}. ${VIEW==="live"?"Revisa los códigos de aeropuerto.":CFG.live?"Prueba la pestaña Tiempo real.":"Prueba con códigos de ciudad o sin \"Solo directos\"."}</div>${links}`;bindTop();return}
  const byDay={};for(const f of fl){(byDay[f.date]??=[]).push(f)}for(const k in byDay)byDay[k].sort((a,b)=>a.price-b.price);
  const days=Object.keys(byDay),mins=days.map(k=>byDay[k][0].price),gmin=Math.min(...mins);
  const best=fl.slice().sort((a,b)=>a.price-b.price||a.date.localeCompare(b.date))[0];
- const ms=months6().map(m=>{const fs=fl.filter(f=>f.date.startsWith(m)),mo=(DATA.monthOnly||[]).filter(x=>x.month===m);const p=[...fs.map(f=>f.price),...mo.map(x=>x.price)];return{m,min:p.length?Math.min(...p):null,n:new Set(fs.map(f=>f.date)).size}});
+ const ms=monthsN().map(m=>{const fs=fl.filter(f=>f.date.startsWith(m)),mo=(DATA.monthOnly||[]).filter(x=>x.month===m);const p=[...fs.map(f=>f.price),...mo.map(x=>x.price)];return{m,min:p.length?Math.min(...p):null,n:new Set(fs.map(f=>f.date)).size}});
  const mmax=Math.max(...ms.map(x=>x.min||0)),mmin=Math.min(...ms.filter(x=>x.min).map(x=>x.min));
  const sorted=mins.slice().sort((a,b)=>a-b),q=p=>sorted[Math.min(sorted.length-1,Math.floor(p*sorted.length))];
  const cuts=[q(.2),q(.4),q(.6),q(.8)],lvl=p=>p<=cuts[0]?0:p<=cuts[1]?1:p<=cuts[2]?2:p<=cuts[3]?3:4;
@@ -165,7 +168,7 @@ function render(){
  const cal=m=>{const d0=parse(m),y=d0.getFullYear(),mo=d0.getMonth(),n=new Date(y,mo+1,0).getDate();let h=`<div class="cal"><h3>${MES[mo]} ${y}</h3><div class="wk">${["L","M","X","J","V","S","D"].map(x=>`<div class="dn">${x}</div>`).join("")}`;
   h+=`<div></div>`.repeat((d0.getDay()+6)%7);
   for(let i=1;i<=n;i++){const k=`${m}-${pad(i)}`,f=byDay[k]?.[0];
-   if(k<T)h+=`<div class="c nd past"><span>${i}</span></div>`;
+   if(k<T||k>END)h+=`<div class="c nd past"><span>${i}</span></div>`;
    else if(!f)h+=`<div class="c nd" title="Sin tarifa registrada"><span>${i}</span></div>`;
    else h+=`<button class="c p l${lvl(f.price)}${f.price===gmin?" min":""}${sel===k?" sel":""}" data-k="${k}" aria-label="${fdate(k)}: ${money(f.price)}"><span>${i}</span><small>${short(f.price)}</small></button>`}
   return h+`</div></div>`};
@@ -180,7 +183,7 @@ function render(){
   <div class="box"><div class="h2">Precio mínimo por mes</div>
    ${ms.map(x=>`<div class="mrow${x.min===mmin?" min":""}"><span style="text-transform:capitalize">${MES[parse(x.m).getMonth()].slice(0,3)} ${parse(x.m).getFullYear()}</span><div class="tr">${x.min?`<div class="fl" style="width:${Math.max(8,x.min/mmax*100)}%"></div>`:""}</div><b>${x.min?money(x.min):"<span class=note>sin datos</span>"}</b></div>`).join("")}</div>
  </div>
- <div class="box"><div class="h2">Calendario de precios, 6 meses</div>
+ <div class="box"><div class="h2">Calendario de precios, próximos 4 meses</div>
   <div class="leg"><span><i style="background:var(--h0)"></i>más barato</span><span><i style="background:var(--h2)"></i>medio</span><span><i style="background:var(--h4);border:1px solid var(--line)"></i>más caro</span><span><i style="outline:3px solid var(--hot);outline-offset:-3px"></i>mínimo</span><span><i style="background:light-dark(#f1f3f8,#151a22);border:1px solid var(--line)"></i>sin tarifa registrada</span></div>
   <div class="cals">${ms.map(x=>cal(x.m)).join("")}</div>
   <p class="note">Toca un día para ver todas sus tarifas.${(DATA.monthOnly||[]).length?" En enero y febrero Wingo solo publica el mínimo del mes (desde "+money(136750)+"), sin fecha exacta.":""}</p></div>
@@ -202,8 +205,8 @@ function bindTop(){
 
 const q=()=>`origin=${DATA.o}&destination=${DATA.d}&direct=${$("dir").checked}`;
 async function scan(){
- scanning=true;render();status(`Consultando en tiempo real ${esc(DATA.o)} → ${esc(DATA.d)} día por día (6 meses)… tarda 1 o 2 minutos.`);
- try{const r=await fetch(`/api/live-scan?${q()}&days=183`),j=await r.json();if(!r.ok)throw new Error(j.error);DATA.liveScan=j;
+ scanning=true;render();status(`Consultando en tiempo real ${esc(DATA.o)} → ${esc(DATA.d)} día por día (próximos 4 meses)… tarda 1 o 2 minutos.`);
+ try{const r=await fetch(`/api/live-scan?${q()}&days=${scanDays()}`),j=await r.json();if(!r.ok)throw new Error(j.error);DATA.liveScan=j;
   status(`Tiempo real · ${esc(j.source)} · ${j.results.length} de ${j.days} días con vuelos · ${new Date(j.fetched_at).toLocaleString("es-CO")}`)}
  catch(e){status(`No se pudo escanear en tiempo real: ${esc(e.message)}`,1)}
  scanning=false;render()}
