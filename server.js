@@ -203,7 +203,7 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/api/search") {
-    const send = (code, obj) => { res.writeHead(code, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(obj)); };
+    const send = (code, obj) => { res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }); res.end(JSON.stringify(obj)); };
     if (!TOKEN) return send(500, { error: "Falta TRAVELPAYOUTS_TOKEN en el archivo .env" });
     const origin = (url.searchParams.get("origin") || "").toUpperCase();
     const destination = (url.searchParams.get("destination") || "").toUpperCase();
@@ -222,7 +222,7 @@ http.createServer(async (req, res) => {
     return;
   }
   if (url.pathname.startsWith("/api/")) {
-    const send = (code, obj) => { res.writeHead(code, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(obj)); };
+    const send = (code, obj) => { res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }); res.end(JSON.stringify(obj)); };
     if (url.pathname === "/api/config") return send(200, { cache: !!TOKEN, live: !!IGNAV_KEY, market: IGNAV_MARKET });
     if (!IGNAV_KEY) return send(501, { error: "Falta IGNAV_API_KEY: los precios en tiempo real no están activados" });
     const origin = (url.searchParams.get("origin") || "").toUpperCase();
@@ -262,7 +262,7 @@ http.createServer(async (req, res) => {
   if (!file.startsWith(path.join(__dirname, "public"))) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404); return res.end("No encontrado"); }
-    res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
+    res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache" });
     res.end(buf);
   });
 }).listen(PORT, () => console.log(`Buscador de vuelos en http://localhost:${PORT}${TOKEN ? "" : "  (⚠ falta TRAVELPAYOUTS_TOKEN)"}${IGNAV_KEY ? "  · tiempo real activo" : ""}`));

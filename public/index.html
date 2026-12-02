@@ -126,7 +126,7 @@ async function run(){
   const r=await fetch(`/api/search?origin=${o}&destination=${d}&currency=${cur}&months=6&direct=${dir}`);
   const j=await r.json();if(!r.ok)throw new Error(j.error||"Error de la API");
   CUR=j.currency;DATA={...j,o,d,live:true};
-  status(`Precios en vivo · ${esc(j.source)} · actualizado ${new Date(j.fetched_at).toLocaleString("es-CO")} · ${j.flights.length} tarifas encontradas${j.partial?" · algunos meses no respondieron":""}`);
+  status(`Precios en caché · ${esc(j.source)} · ${j.flights.length} tarifas de los últimos días${j.partial?" · algunos meses no respondieron":""}${CFG.live?" · <b>Para precios actualizados abre la pestaña Tiempo real</b>":" · Tiempo real desactivado: falta IGNAV_API_KEY en el servidor"}`);
  }catch(e){
   if(o===SNAP.o&&d===SNAP.d){CUR="COP";DATA={...SNAP,o,d,live:false,flights:SNAP.flights.filter(f=>!dir||f.transfers===0)};
    status(`Mostrando la <b>prueba con precios reales</b> de Bogotá → Cartagena (${esc(SNAP.source)}, ${new Date(SNAP.fetched_at).toLocaleDateString("es-CO")}). Para ver todas las aerolíneas en vivo, ejecuta el servidor de la app con tu token de Travelpayouts.`,1)}
